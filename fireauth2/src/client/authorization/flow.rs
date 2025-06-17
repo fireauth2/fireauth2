@@ -161,16 +161,41 @@ impl RequestAccessTokenResponse {
     }
 }
 
-/// Query parameters received after `OAuth2` authorization redirect.
+/// Query parameters returned by the OAuth 2.0 authorization redirect.
 ///
-/// These represent the `code` and `state` parameters returned by the
-/// authorization server, which are required to exchange for an access token.
+/// This enum represents either a successful authorization response containing
+/// an authorization code, or an error response indicating why authorization failed.
 #[derive(Debug, Clone, Deserialize)]
-pub struct ExchangeAuthorizationCodeQueryParams {
-    /// The authorization code to exchange for an access token.
-    pub code: String,
-    /// The state parameter for CSRF protection and request validation.
-    pub state: String,
+#[serde(untagged)]
+pub enum ExchangeAuthorizationCodeResponse {
+    /// A successful OAuth 2.0 authorization response.
+    Success {
+        /// The authorization code to exchange for access and refresh tokens.
+        code: String,
+        /// The state parameter originally provided by the client, used to validate
+        /// the session and protect against CSRF attacks.
+        state: String,
+    },
+    /// An error response from the OAuth 2.0 authorization redirect.
+    Error {
+        /// The error code returned by the provider (e.g., `access_denied`).
+        error: String,
+        /// The state parameter originally provided by the client, used to validate
+        /// the session and protect against CSRF attacks.
+        state: String,
+    },
+}
+
+impl ExchangeAuthorizationCodeResponse {
+    /// Returns a reference to the `state` parameter included in the response.
+    ///
+    /// This value is used to validate the session and protect against CSRF attacks.
+    pub fn state(&self) -> &str {
+        match self {
+            ExchangeAuthorizationCodeResponse::Success { state, .. }
+            | ExchangeAuthorizationCodeResponse::Error { state, .. } => state,
+        }
+    }
 }
 
 /// Configuration for exchanging an authorization code for tokens.
@@ -185,8 +210,6 @@ pub struct ExchangeAuthorizationCodeConfig {
     pub(crate) params: RequestAccessTokenExtraParams,
     pub(crate) revoke_existing_tokens: bool,
     pub(crate) redirect_to: Url,
-    pub(crate) csrf_token: String,
-    pub(crate) state: String,
 }
 
 /// Builder type for [`ExchangeAuthorizationCodeConfig`] to aid ergonomic construction.
@@ -196,8 +219,6 @@ pub struct ExchangeAuthorizationCodeConfigBuilder {
     pkce_verifier: Option<PkceCodeVerifier>,
     params: Option<RequestAccessTokenExtraParams>,
     redirect_to: Option<Url>,
-    csrf_token: Option<String>,
-    state: Option<String>,
     revoke_existing_tokens: bool,
 }
 
@@ -242,20 +263,6 @@ impl ExchangeAuthorizationCodeConfigBuilder {
         self
     }
 
-    /// Sets the CSRF token associated with the authorization request.
-    #[must_use]
-    pub fn csrf_token(mut self, csrf_token: impl Into<String>) -> Self {
-        self.csrf_token = Some(csrf_token.into());
-        self
-    }
-
-    /// Sets the state string used to validate the authorization response.
-    #[must_use]
-    pub fn state(mut self, state: impl Into<String>) -> Self {
-        self.state = Some(state.into());
-        self
-    }
-
     /// Finalizes the builder, returning an error if any required field is missing.
     pub fn build(self) -> crate::Result<ExchangeAuthorizationCodeConfig> {
         Ok(ExchangeAuthorizationCodeConfig {
@@ -269,13 +276,6 @@ impl ExchangeAuthorizationCodeConfigBuilder {
             redirect_to: self
                 .redirect_to
                 .ok_or(crate::Error::MissingConfigField("redirect_to"))?,
-
-            csrf_token: self
-                .csrf_token
-                .ok_or(crate::Error::MissingConfigField("csrf_token"))?,
-            state: self
-                .state
-                .ok_or(crate::Error::MissingConfigField("state"))?,
             revoke_existing_tokens: self.revoke_existing_tokens,
         })
     }

@@ -3,8 +3,8 @@ use crate::web::AppState;
 use crate::web::extractors::FireAuth;
 use crate::web::session::Session;
 use fireauth2::{
-    ExchangeAuthorizationCodeConfigBuilder,
-    ExchangeAuthorizationCodeQueryParams,
+    AuthorizationResponse, ExchangeAuthorizationCodeConfigBuilder,
+    ExchangeAuthorizationCodeResponse,
 };
 
 use actix_web::http::header;
@@ -47,17 +47,36 @@ use actix_web::{HttpRequest, HttpResponse, get, web};
 #[get("/callback")]
 pub async fn exchange_authorization_code(
     req: HttpRequest,
-    fireauth2: FireAuth,
+    fireauth: FireAuth,
     state: AppState,
-    query: web::Query<ExchangeAuthorizationCodeQueryParams>,
+    query: web::Query<ExchangeAuthorizationCodeResponse>,
 ) -> Result<HttpResponse> {
     let session = Session::from_request(&req)?;
 
-    // Prepare the token exchange request.
+    // Reject the request if the CSRF token in the query doesn't match the session token.
+    if session.csrf_token != query.state() {
+        let err_response = AuthorizationResponse::new_error(
+            session.redirect_to,
+            "CSRF token mismatch",
+        );
+        return Ok(redirect_auth_response(&err_response));
+    }
+
+    let authorization_code = match query.into_inner() {
+        ExchangeAuthorizationCodeResponse::Success { code, .. } => code,
+        ExchangeAuthorizationCodeResponse::Error { error, .. } => {
+            // An error may occur during Google's OAuth 2.0 flow - most commonly if the user
+            // cancels the authorization process. We handle these cases here by redirecting
+            // the user back to the original `redirect_url`.
+            let err_response =
+                AuthorizationResponse::new_error(session.redirect_to, error);
+            return Ok(redirect_auth_response(&err_response));
+        }
+    };
+
+    // Prepare token exchange request.
     let config = ExchangeAuthorizationCodeConfigBuilder::new()
-        .csrf_token(session.csrf_token)
-        .state(query.state.clone())
-        .code(query.code.clone())
+        .code(authorization_code)
         .pkce_verifier(session.pkce_verifier)
         .params(session.extra_params)
         .redirect_to(session.redirect_to)
@@ -65,11 +84,18 @@ pub async fn exchange_authorization_code(
         .build()?;
 
     // Exchange authorization code for tokens.
-    let token_response = fireauth2.exchange_authorization_code(config).await?;
-
-    let response = HttpResponse::Found()
-        .append_header((header::LOCATION, token_response.to_string()))
-        .finish();
+    let response = fireauth
+        .exchange_authorization_code(config)
+        .await
+        .map(|res| redirect_auth_response(&res))?;
 
     Ok(response)
+}
+
+fn redirect_auth_response(
+    auth_response: &AuthorizationResponse,
+) -> HttpResponse {
+    HttpResponse::Found()
+        .append_header((header::LOCATION, auth_response.to_string()))
+        .finish()
 }
