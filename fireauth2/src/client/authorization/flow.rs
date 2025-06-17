@@ -161,16 +161,41 @@ impl RequestAccessTokenResponse {
     }
 }
 
-/// Query parameters received after `OAuth2` authorization redirect.
+/// Query parameters returned by the OAuth 2.0 authorization redirect.
 ///
-/// These represent the `code` and `state` parameters returned by the
-/// authorization server, which are required to exchange for an access token.
+/// This enum represents either a successful authorization response containing
+/// an authorization code, or an error response indicating why authorization failed.
 #[derive(Debug, Clone, Deserialize)]
-pub struct ExchangeAuthorizationCodeQueryParams {
-    /// The authorization code to exchange for an access token.
-    pub code: String,
-    /// The state parameter for CSRF protection and request validation.
-    pub state: String,
+#[serde(untagged)]
+pub enum ExchangeAuthorizationCodeResponse {
+    /// A successful OAuth 2.0 authorization response.
+    Success {
+        /// The authorization code to exchange for access and refresh tokens.
+        code: String,
+        /// The state parameter originally provided by the client, used to validate
+        /// the session and protect against CSRF attacks.
+        state: String,
+    },
+    /// An error response from the OAuth 2.0 authorization redirect.
+    Error {
+        /// The error code returned by the provider (e.g., `access_denied`).
+        error: String,
+        /// The state parameter originally provided by the client, used to validate
+        /// the session and protect against CSRF attacks.
+        state: String,
+    },
+}
+
+impl ExchangeAuthorizationCodeResponse {
+    /// Returns a reference to the `state` parameter included in the response.
+    ///
+    /// This value is used to validate the session and protect against CSRF attacks.
+    pub fn state(&self) -> &str {
+        match self {
+            ExchangeAuthorizationCodeResponse::Success { state, .. }
+            | ExchangeAuthorizationCodeResponse::Error { state, .. } => state,
+        }
+    }
 }
 
 /// Configuration for exchanging an authorization code for tokens.
