@@ -185,8 +185,6 @@ pub struct ExchangeAuthorizationCodeConfig {
     pub(crate) params: RequestAccessTokenExtraParams,
     pub(crate) revoke_existing_tokens: bool,
     pub(crate) redirect_to: Url,
-    pub(crate) csrf_token: String,
-    pub(crate) state: String,
 }
 
 /// Builder type for [`ExchangeAuthorizationCodeConfig`] to aid ergonomic construction.
@@ -196,8 +194,6 @@ pub struct ExchangeAuthorizationCodeConfigBuilder {
     pkce_verifier: Option<PkceCodeVerifier>,
     params: Option<RequestAccessTokenExtraParams>,
     redirect_to: Option<Url>,
-    csrf_token: Option<String>,
-    state: Option<String>,
     revoke_existing_tokens: bool,
 }
 
@@ -242,20 +238,6 @@ impl ExchangeAuthorizationCodeConfigBuilder {
         self
     }
 
-    /// Sets the CSRF token associated with the authorization request.
-    #[must_use]
-    pub fn csrf_token(mut self, csrf_token: impl Into<String>) -> Self {
-        self.csrf_token = Some(csrf_token.into());
-        self
-    }
-
-    /// Sets the state string used to validate the authorization response.
-    #[must_use]
-    pub fn state(mut self, state: impl Into<String>) -> Self {
-        self.state = Some(state.into());
-        self
-    }
-
     /// Finalizes the builder, returning an error if any required field is missing.
     pub fn build(self) -> crate::Result<ExchangeAuthorizationCodeConfig> {
         Ok(ExchangeAuthorizationCodeConfig {
@@ -269,13 +251,6 @@ impl ExchangeAuthorizationCodeConfigBuilder {
             redirect_to: self
                 .redirect_to
                 .ok_or(crate::Error::MissingConfigField("redirect_to"))?,
-
-            csrf_token: self
-                .csrf_token
-                .ok_or(crate::Error::MissingConfigField("csrf_token"))?,
-            state: self
-                .state
-                .ok_or(crate::Error::MissingConfigField("state"))?,
             revoke_existing_tokens: self.revoke_existing_tokens,
         })
     }

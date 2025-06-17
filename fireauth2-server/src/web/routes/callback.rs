@@ -53,11 +53,9 @@ pub async fn exchange_authorization_code(
 ) -> Result<HttpResponse> {
     let session = Session::from_request(&req)?;
 
-    // Prepare the token exchange request.
+    // Prepare token exchange request.
     let config = ExchangeAuthorizationCodeConfigBuilder::new()
-        .csrf_token(session.csrf_token)
-        .state(query.state.clone())
-        .code(query.code.clone())
+        .code(data.code.clone())
         .pkce_verifier(session.pkce_verifier)
         .params(session.extra_params)
         .redirect_to(session.redirect_to)

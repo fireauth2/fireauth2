@@ -114,15 +114,6 @@ impl FireAuthClient {
         &self,
         config: ExchangeAuthorizationCodeConfig,
     ) -> crate::Result<AuthorizationResponse> {
-        // Validate CSRF token from query against session.
-        if config.csrf_token != config.state {
-            let response = AuthorizationResponse::new_error(
-                config.redirect_to,
-                "CSRF token mismatch",
-            );
-            return Ok(response);
-        }
-
         let mut client = self
             .client
             .exchange_code(config.code)
