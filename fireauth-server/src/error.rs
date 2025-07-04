@@ -48,9 +48,9 @@ pub enum Error {
     #[error(transparent)]
     UrlParse(#[from] url::ParseError),
 
-    /// Error from the `fireauth2` crate.
+    /// Error from the `fireauth` crate.
     #[error(transparent)]
-    FireAuth2(#[from] fireauth2::Error),
+    FireAuth2(#[from] fireauth::Error),
 
     // Firebase Errors
     /// Error from the `actix-firebase-auth` crate.
@@ -112,25 +112,25 @@ impl ResponseError for Error {
 
             // FireAuth2 errors
             Error::FireAuth2(err) => match err {
-                fireauth2::Error::Firestore(_)
-                | fireauth2::Error::Http(_)
-                | fireauth2::Error::TokenRevocationFailed { .. } => {
+                fireauth::Error::Firestore(_)
+                | fireauth::Error::Http(_)
+                | fireauth::Error::TokenRevocationFailed { .. } => {
                     StatusCode::BAD_GATEWAY
                 }
 
-                fireauth2::Error::InvalidPromptValue(_)
-                | fireauth2::Error::MissingConfigField(_)
-                | fireauth2::Error::UserNotFound
-                | fireauth2::Error::UrlParse(_)
-                | fireauth2::Error::TokenVerification(_) => {
+                fireauth::Error::InvalidPromptValue(_)
+                | fireauth::Error::MissingConfigField(_)
+                | fireauth::Error::UserNotFound
+                | fireauth::Error::UrlParse(_)
+                | fireauth::Error::TokenVerification(_) => {
                     StatusCode::BAD_REQUEST
                 }
 
-                fireauth2::Error::Env(_)
-                | fireauth2::Error::Base64(_)
-                | fireauth2::Error::Json(_)
-                | fireauth2::Error::TokenExchangeFailed { .. }
-                | fireauth2::Error::OAuthConfig(_) => {
+                fireauth::Error::Env(_)
+                | fireauth::Error::Base64(_)
+                | fireauth::Error::Json(_)
+                | fireauth::Error::TokenExchangeFailed { .. }
+                | fireauth::Error::OAuthConfig(_) => {
                     StatusCode::INTERNAL_SERVER_ERROR
                 }
             },

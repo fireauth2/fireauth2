@@ -8,8 +8,8 @@ COPY . /usr/src/app
 # Build and cache release binary and dependent crates
 RUN --mount=type=cache,target=/usr/local/cargo,from=rust:1.82,source=/usr/local/cargo \
     --mount=type=cache,target=target \
-    cargo build --release -p fireauth2-server && \
-    mv ./target/release/fireauth2-server ./fireauth2_server
+    cargo build --release -p fireauth-server && \
+    mv ./target/release/fireauth-server ./fireauth_server
 
 # Debian-based 'distroless' runtime image
 FROM gcr.io/distroless/cc-debian12
@@ -20,9 +20,9 @@ ENV DOCKER_RUNNING=true
 WORKDIR /app
 
 # Copy compiled binary from builder's cargo install directory
-COPY --from=builder /usr/src/app/fireauth2_server ./fireauth2_server
+COPY --from=builder /usr/src/app/fireauth_server ./fireauth_server
 
 # set user to non-root unless root is required for your app
 USER 1001
 
-CMD ["./fireauth2_server"]
+CMD ["./fireauth_server"]

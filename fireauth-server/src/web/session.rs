@@ -3,7 +3,7 @@ use actix_web::{
     HttpRequest,
     cookie::{Cookie, SameSite, time::Duration},
 };
-use fireauth2::{CsrfToken, PkceCodeVerifier, RequestAccessTokenExtraParams};
+use fireauth::{CsrfToken, PkceCodeVerifier, RequestAccessTokenExtraParams};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -30,7 +30,7 @@ pub struct Session {
 
 impl Session {
     /// Canonical name for the authentication cookie.
-    pub const COOKIE_NAME: &'static str = "fireauth2";
+    pub const COOKIE_NAME: &'static str = "fireauth";
 
     /// Constructs a new payload to be persisted into the auth cookie.
     ///

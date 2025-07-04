@@ -2,7 +2,7 @@ use crate::Result;
 use crate::web::extractors::FireAuth;
 use crate::web::session::Session;
 use crate::web::utils::get_referer_url;
-use fireauth2::{RequestAccessTokenConfig, RequestAccessTokenPayload};
+use fireauth::{RequestAccessTokenConfig, RequestAccessTokenPayload};
 
 use actix_web::http::header;
 use actix_web::{HttpRequest, HttpResponse, get, web};
@@ -44,7 +44,7 @@ use url::Url;
 /// ### Example Redirect Response
 /// ```http
 /// HTTP/1.1 302 Found
-/// Location: https://accounts.google.com/o/oauth2/v2/auth?client_id=...
+/// Location: https://accounts.google.com/o/oauth/v2/auth?client_id=...
 /// Set-Cookie: session=...; HttpOnly; Secure; SameSite=Lax
 /// ```
 ///
@@ -56,7 +56,7 @@ use url::Url;
 #[get("/authorize")]
 pub async fn authorize(
     req: HttpRequest,
-    fireauth2: FireAuth,
+    fireauth: FireAuth,
     query: web::Query<RequestAccessTokenPayload>,
 ) -> Result<HttpResponse> {
     let redirect_to = query
@@ -72,7 +72,7 @@ pub async fn authorize(
 
     let payload = query.into_inner();
     let config = RequestAccessTokenConfig::from(&payload);
-    let response = fireauth2.request_access_token(&config);
+    let response = fireauth.request_access_token(&config);
 
     let session = Session::new(
         response.pkce_verifier(),
