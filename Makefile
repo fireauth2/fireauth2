@@ -7,7 +7,7 @@ test:
 	cargo test --workspace --all-targets --all-features
 
 serve:
-	cargo watch -w fireauth2-server -x "run"
+	cargo watch -w fireauth-server -x "run"
 
 serve_docker: 
 	docker compose up

@@ -9,10 +9,10 @@
 #     See https://firebase.google.com/docs/admin/setup#initialize_the_sdk_in_non-google_environments
 # ---
 services:
-  fireauth2:
+  fireauth:
     build:
       context: .
-      dockerfile: ./fireauth2-server/Dockerfile
+      dockerfile: ./fireauth-server/Dockerfile
     ports:
       - 8080:8080
     # Create a .env file in the root of this project or replace the variables 

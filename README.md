@@ -1,4 +1,4 @@
-# fireauth2
+# fireauth
 
 Google OAuth 2.0 flows with first-class Firebase Authentication support
 
@@ -20,7 +20,7 @@ For more details, see the [Documentation](/docs/01_getting_started.md) section.
 
 ## Overview
 
-**fireauth2** is designed for developers who:
+**fireauth** is designed for developers who:
 
 - Use **Firebase Authentication** as their primary identity platform  
 - Require **secure, long-lived OAuth sessions** to interact with **Google APIs** on behalf of users  
@@ -29,7 +29,7 @@ For more details, see the [Documentation](/docs/01_getting_started.md) section.
 
 ---
 
-**fireauth2** bridges the gap between Google’s OAuth 2.0 authorization framework and Firebase’s identity model. It facilitates:
+**fireauth** bridges the gap between Google’s OAuth 2.0 authorization framework and Firebase’s identity model. It facilitates:
 
 - Google Sign-In via the **Authorization Code Flow**
 - Seamless **access token refresh** via the `/token` endpoint
@@ -48,7 +48,7 @@ The quickest way to start using this project is by building a Docker image direc
 ### 1. Build
 
 ```bash
-docker build -t fireauth2:latest https://github.com/ekkolon/fireauth2.git#main:fireauth2-server
+docker build -t fireauth:latest https://github.com/ekkolon/fireauth.git#main:fireauth-server
 ```
 
 ### 2. Run
@@ -56,12 +56,12 @@ docker build -t fireauth2:latest https://github.com/ekkolon/fireauth2.git#main:f
 > ℹ️ Copy the contents of [.env.example](./.env.example) and replace the placeholder values with your own.
 
 ```bash
-docker run --env-file .env -p 8080:8080 fireauth2:latest
+docker run --env-file .env -p 8080:8080 fireauth:latest
 ```
 
 ## Development
 
-Follow these steps to clone, build, and run **fireauth2** locally for development and testing purposes.
+Follow these steps to clone, build, and run **fireauth** locally for development and testing purposes.
 
 ### Prerequisites
 
@@ -73,15 +73,15 @@ Follow these steps to clone, build, and run **fireauth2** locally for developmen
 ### Clone the repository
 
 ```bash
-git clone https://github.com/ekkolon/fireauth2.git
-cd fireauth2
+git clone https://github.com/ekkolon/fireauth.git
+cd fireauth
 ```
 
 If your using the GitHub CLI:
 
 ```bash
-gh repo clone ekkolon/fireauth2
-cd fireauth2
+gh repo clone ekkolon/fireauth
+cd fireauth
 ```
 
 ### Configure environment variables
@@ -134,7 +134,7 @@ cargo run --release
 
 ## License
 
-    fireauth2 — Google OAuth 2.0 flows with first-class Firebase support
+    fireauth — Google OAuth 2.0 flows with first-class Firebase support
     Copyright (C) 2025  Nelson Dominguez
 
     This program is free software: you can redistribute it and/or modify

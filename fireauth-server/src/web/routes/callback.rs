@@ -2,7 +2,7 @@ use crate::Result;
 use crate::web::AppState;
 use crate::web::extractors::FireAuth;
 use crate::web::session::Session;
-use fireauth2::{
+use fireauth::{
     AuthorizationResponse, ExchangeAuthorizationCodeConfigBuilder,
     ExchangeAuthorizationCodeResponse,
 };

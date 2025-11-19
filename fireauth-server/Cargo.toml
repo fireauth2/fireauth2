@@ -1,6 +1,6 @@
 [package]
-name = "fireauth2"
-description = "Google OAuth 2.0 flows with first-class Firebase Authentication support"
+name = "fireauth-server"
+description = "Rust server for handling Google OAuth 2.0 flows with first-class Firebase Authentication support"
 readme = "./README.md"
 version.workspace = true
 edition.workspace = true
@@ -9,17 +9,15 @@ repository.workspace = true
 authors.workspace = true
 rust-version.workspace = true
 
-[features]
-default = []
-
 [dependencies]
-base64 = { workspace = true }
-chrono = { workspace = true }
-firestore = "0.45.0"
-google-oauth = "1.11.3"
-jsonwebtoken = "9.3.1"
+actix-cors = "0.7.1"
+actix-web = "4.11.0"
+actix-firebase-auth = { version = "0.6.0", features = ["idp-google"] }
+dotenvy = "0.15.7"
+env_logger = "0.11.3"
+fireauth = { path = "../fireauth" }
+futures = "0.3.30"
 log = { workspace = true }
-oauth2 = "5.0.0"
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

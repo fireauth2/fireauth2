@@ -1,3 +1,3 @@
-# fireauth2
+# fireauth
 
 See the [README](../README.md) in the root of this project.

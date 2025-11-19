@@ -10,7 +10,7 @@ mod web;
 pub use error::*;
 
 use crate::web::AppState;
-use fireauth2::FireAuthClient;
+use fireauth::FireAuthClient;
 
 use actix_firebase_auth::FirebaseAuth;
 use actix_web::{App, HttpServer, middleware, web::Data};

@@ -1,6 +1,6 @@
 use std::ops::Deref;
 
-use fireauth2::FireAuthClient;
+use fireauth::FireAuthClient;
 
 use super::redirect_uri::RedirectUrl;
 

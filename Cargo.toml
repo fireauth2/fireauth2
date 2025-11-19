@@ -1,13 +1,13 @@
 [workspace]
 resolver = "3"
-members = ["fireauth2", "fireauth2-server"]
+members = ["fireauth", "fireauth-server"]
 
 [workspace.package]
 rust-version = "1.85"
 version = "0.1.0"
 edition = "2024"
 license-file = "./LICENSE"
-repository = "https://github.com/ekkolon/fireauth2"
+repository = "https://github.com/fireauth2/fireauth2"
 authors = ["Nelson Dominguez <ekkolon@proton.me>"]
 
 [workspace.dependencies]

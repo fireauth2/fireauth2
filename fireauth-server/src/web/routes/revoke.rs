@@ -2,7 +2,7 @@ use crate::Result;
 use crate::web::extractors::FireAuth;
 use actix_firebase_auth::{FirebaseUser, GoogleUserId};
 use actix_web::{HttpResponse, post, web};
-use fireauth2::{TokenRevocationConfig, TokenRevocationPayload};
+use fireauth::{TokenRevocationConfig, TokenRevocationPayload};
 
 /// POST `/revoke`
 ///
@@ -44,7 +44,7 @@ use fireauth2::{TokenRevocationConfig, TokenRevocationPayload};
 /// ---
 #[post("/revoke")]
 pub async fn revoke_token(
-    fireauth2: FireAuth,
+    fireauth: FireAuth,
     firebase_user: FirebaseUser,
     payload: web::Json<TokenRevocationPayload>,
 ) -> Result<HttpResponse> {
@@ -52,7 +52,7 @@ pub async fn revoke_token(
     let google_user_id = GoogleUserId::try_from(&firebase_user)?;
 
     let config = TokenRevocationConfig::new(payload, &*google_user_id);
-    fireauth2.revoke_token(config).await?;
+    fireauth.revoke_token(config).await?;
 
     Ok(HttpResponse::Ok().body(()))
 }

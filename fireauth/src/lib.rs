@@ -28,8 +28,8 @@
 //! to simplify usage.
 //!
 //! ```rust
-//! use fireauth2::{CsrfToken, PkceCodeVerifier};
-//! use fireauth2::FireAuthClient;
+//! use fireauth::{CsrfToken, PkceCodeVerifier};
+//! use fireauth::FireAuthClient;
 //!
 //! // TODO: Initialize client, perform authorization code exchange
 //! ```
