@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 /// Common result type used throughout the crate,
 /// with the custom `Error` enum as the error variant.
 pub type Result<T> = core::result::Result<T, Error>;
@@ -67,4 +69,18 @@ pub enum Error {
     /// Required configuration field is missing.
     #[error("Missing required config field `{0}`")]
     MissingConfigField(&'static str),
+}
+
+impl Error {
+    pub(crate) fn token_exchange_failed(err: impl Display) -> Error {
+        Error::TokenExchangeFailed {
+            because: err.to_string(),
+        }
+    }
+
+    pub(crate) fn token_revocation_failed(err: impl Display) -> Error {
+        Error::TokenRevocationFailed {
+            because: err.to_string(),
+        }
+    }
 }

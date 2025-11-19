@@ -5,6 +5,7 @@ use crate::client::authorization::{
 };
 use crate::client::config::GoogleOAuthClientConfig;
 use crate::client::revocation::TokenRevocationConfig;
+use crate::error::{Error, Result};
 use crate::models::GoogleUser;
 use crate::repositories::GoogleUserRepository;
 
@@ -33,9 +34,11 @@ pub struct FireAuthClient {
 }
 
 impl FireAuthClient {
+    const GOOGLE_USER_REPOSITORY: &'static str = "googleUsers";
+
     /// Initializes a new `GoogleOAuthClient` using environment-provided configuration.
     /// Verifies configuration presence and sets up the internal OAuth client and verifier.
-    pub async fn new() -> crate::Result<Self> {
+    pub async fn new() -> Result<Self> {
         let config = GoogleOAuthClientConfig::from_env()?;
         let client_id = config.client_id();
 
@@ -53,7 +56,10 @@ impl FireAuthClient {
             .redirect(reqwest::redirect::Policy::none())
             .build()?;
         let firestore = FirestoreDb::new(config.project_id()).await?;
-        let repository = GoogleUserRepository::new(firestore, "googleUsers");
+        let repository = GoogleUserRepository::new(
+            firestore,
+            FireAuthClient::GOOGLE_USER_REPOSITORY,
+        );
 
         Ok(Self {
             client,
@@ -78,21 +84,21 @@ impl FireAuthClient {
     }
 
     /// Exchanges a Google-issued refresh token for an access token.
-    pub async fn exchange_refresh_token(
+    pub async fn exchange_refresh_token<U: AsRef<str>>(
         &self,
-        google_user_id: impl AsRef<str>,
-    ) -> crate::Result<ExchangeRefreshTokenResponse> {
-        let google_user = self
+        user_id: U,
+    ) -> Result<ExchangeRefreshTokenResponse> {
+        let user = self
             .repository
-            .get(google_user_id)
+            .get(user_id)
             .await?
-            .ok_or(crate::Error::UserNotFound)?;
+            .ok_or(Error::UserNotFound)?;
 
-        let refresh_token = google_user
+        let refresh_token = user
             .refresh_token
-            .ok_or(crate::Error::TokenExchangeFailed {
-                because: "No refresh token found for user".into(),
-            })
+            .ok_or(Error::token_exchange_failed(
+                "No refresh token found for user",
+            ))
             .map(RefreshToken::new)?;
 
         let token_result = self
@@ -100,9 +106,7 @@ impl FireAuthClient {
             .exchange_refresh_token(&refresh_token)
             .request_async(&self.http_client)
             .await
-            .map_err(|err| crate::Error::TokenExchangeFailed {
-                because: err.to_string(),
-            })?;
+            .map_err(Error::token_exchange_failed)?;
 
         let response = ExchangeRefreshTokenResponse::from(token_result);
         Ok(response)
@@ -113,7 +117,7 @@ impl FireAuthClient {
     pub async fn exchange_authorization_code(
         &self,
         config: ExchangeAuthorizationCodeConfig,
-    ) -> crate::Result<AuthorizationResponse> {
+    ) -> Result<AuthorizationResponse> {
         let mut client = self
             .client
             .exchange_code(config.code)
@@ -126,32 +130,25 @@ impl FireAuthClient {
         let token_result = client
             .request_async(&self.http_client)
             .await
-            .map_err(|err| crate::Error::TokenExchangeFailed {
-                because: err.to_string(),
-            });
+            .map_err(Error::token_exchange_failed);
+
+        let redirect_url = config.redirect_to;
+        let auth_err_response = |err: Error| -> Result<AuthorizationResponse> {
+            let redirect_url = redirect_url.clone();
+            let res = AuthorizationResponse::new_error(redirect_url, err);
+            return Ok(res);
+        };
 
         let response = match token_result {
             Ok(token) => token,
-            Err(err) => {
-                let response = AuthorizationResponse::new_error(
-                    config.redirect_to,
-                    err.to_string(),
-                );
-                return Ok(response);
-            }
+            Err(err) => return auth_err_response(err),
         };
 
         // Verify the ID token to confirm issuer and audience.
         let id_token = response.extra_fields().id_token();
         let id_token_payload = match self.validate_id_token(id_token).await {
             Ok(token) => token,
-            Err(err) => {
-                let response = AuthorizationResponse::new_error(
-                    config.redirect_to,
-                    err.to_string(),
-                );
-                return Ok(response);
-            }
+            Err(err) => return auth_err_response(err),
         };
 
         if let Some(token) = response.refresh_token() {
@@ -164,10 +161,10 @@ impl FireAuthClient {
             // Overwriting an existing user record without a new `refresh_token` would result in
             // unintentionally nullifying the stored token.
 
-            let google_user_id = id_token_payload.sub.clone();
+            let user_id = id_token_payload.sub.clone();
 
             if config.revoke_existing_tokens {
-                self.revoke_existing_tokens(&google_user_id).await;
+                self.revoke_existing_tokens(&user_id).await;
             }
 
             let refresh_token = token.to_owned().into_secret();
@@ -175,27 +172,24 @@ impl FireAuthClient {
                 response.scopes().map(Vec::to_owned).unwrap_or_default();
 
             let google_user = GoogleUser {
-                id: google_user_id, // Note: this field is not saved to Firestore
+                id: user_id, // Note: this field is not saved to Firestore
                 refresh_token: Some(refresh_token),
                 email: id_token_payload.email,
                 scope,
             };
 
             if let Err(err) = self.repository.update(&google_user).await {
+                log::debug!("Failed to update Google user: {}", &err);
+
                 // TODO: Maybe return an error
-                log::debug!(
-                    "Failed to update Google user: {}",
-                    &err.to_string()
-                );
                 // let response = AuthRedirectResponse::new_error(config.redirect_to, err.to_string());
                 // return Ok(response);
             }
         }
 
-        let redirect_response =
-            AuthorizationResponse::new_success(config.redirect_to, response);
+        let res = AuthorizationResponse::new_success(redirect_url, response);
 
-        Ok(redirect_response)
+        Ok(res)
     }
 
     /// Generates an authorization URL with a PKCE challenge and CSRF token.
@@ -208,7 +202,6 @@ impl FireAuthClient {
             PkceCodeChallenge::new_random_sha256();
 
         let scopes = config.scopes();
-        let extra_params = config.extra_params().to_extra_params();
 
         let mut client = self
             .client
@@ -216,6 +209,7 @@ impl FireAuthClient {
             .set_pkce_challenge(pkce_challenge)
             .add_scopes(scopes.to_vec());
 
+        let extra_params = config.extra_params().to_extra_params();
         for (name, value) in extra_params {
             client = client.add_extra_param(name.into_cow(), value);
         }
@@ -229,22 +223,24 @@ impl FireAuthClient {
     pub async fn revoke_token(
         &self,
         config: TokenRevocationConfig,
-    ) -> crate::Result<()> {
-        let token = StandardRevocableToken::AccessToken(
-            config.access_token().to_owned(),
-        );
-        self.revoke_revocable_token(token).await?;
+    ) -> Result<()> {
+        let access_token = config.access_token().to_owned();
+        let token = StandardRevocableToken::AccessToken(access_token);
+        self._revoke_token(token).await?;
 
         if config.revoke_refresh_token() {
-            let google_user = self.repository.get(config.user_id()).await?;
+            let user_id = config.user_id();
 
-            let refresh_token = google_user
+            let refresh_token = self
+                .repository
+                .get(user_id)
+                .await?
                 .and_then(|user| user.refresh_token)
                 .map(RefreshToken::new)
                 .map(StandardRevocableToken::RefreshToken);
 
             if let Some(token) = refresh_token {
-                self.revoke_revocable_token(token).await?;
+                self._revoke_token(token).await?;
             }
         }
 
@@ -256,7 +252,7 @@ impl FireAuthClient {
     pub async fn validate_id_token<T: AsRef<str>>(
         &self,
         id_token: T,
-    ) -> crate::Result<GooglePayload> {
+    ) -> Result<GooglePayload> {
         let payload = self.token_verifier.validate_id_token(id_token).await?;
         Ok(payload)
     }
@@ -266,7 +262,7 @@ impl FireAuthClient {
     pub async fn validate_access_token<T: AsRef<str>>(
         &self,
         access_token: T,
-    ) -> crate::Result<GoogleAccessTokenPayload> {
+    ) -> Result<GoogleAccessTokenPayload> {
         let payload = self
             .token_verifier
             .validate_access_token(access_token)
@@ -295,10 +291,7 @@ impl FireAuthClient {
             Err(err) => {
                 // TODO: Maybe return an error
                 // return Err(err);
-                log::debug!(
-                    "Failed to update Google user: {}",
-                    &err.to_string()
-                );
+                log::debug!("Failed to update Google user: {}", &err);
             }
             Ok(None) => {
                 // No User record
@@ -320,16 +313,14 @@ impl FireAuthClient {
                         StandardRevocableToken::RefreshToken(refresh_token);
 
                     log::debug!("Preparing for token revocation");
-                    match self.revoke_revocable_token(revocable_token).await {
+                    match self._revoke_token(revocable_token).await {
                         Err(err) => {
+                            log::debug!("Token revocation failed: {}", &err);
+
                             // TODO: Maybe return an error
-                            log::debug!(
-                                "Token revocation failed: {}",
-                                &err.to_string()
-                            );
                         }
                         Ok(()) => {
-                            log::debug!("Token successfully revoked");
+                            log::debug!("Successfully revoked refresh token");
                         }
                     }
                 }
@@ -337,16 +328,11 @@ impl FireAuthClient {
         }
     }
 
-    async fn revoke_revocable_token(
-        &self,
-        token: StandardRevocableToken,
-    ) -> crate::Result<()> {
+    async fn _revoke_token(&self, token: StandardRevocableToken) -> Result<()> {
         self.client
             .revoke_token(token)?
             .request_async(&self.http_client)
             .await
-            .map_err(|err| crate::Error::TokenRevocationFailed {
-                because: err.to_string(),
-            })
+            .map_err(Error::token_revocation_failed)
     }
 }
