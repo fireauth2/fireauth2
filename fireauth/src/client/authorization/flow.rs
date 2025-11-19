@@ -4,12 +4,11 @@ use super::extra_params::{
 };
 use super::scope::{Scope, ScopeList};
 use crate::client::google::GoogleOAuthTokenResponse;
-
-use std::borrow::Cow;
-use std::fmt;
+use crate::error::{Error, Result};
 
 use oauth2::{AuthorizationCode, CsrfToken, PkceCodeVerifier, TokenResponse};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use url::Url;
 
 /// Represents optional parameters sent during the `OAuth2` authorization request.
@@ -46,7 +45,8 @@ impl<'a> ToExtraParams<'a> for RequestAccessTokenExtraParams {
         let mut params = vec![];
 
         // access_type
-        params.push(self.access_type.clone().into_extra_param());
+        let access_type = self.access_type.clone().into_extra_param();
+        params.push(access_type);
 
         // include_granted_scopes
         if *self.include_granted_scopes {
@@ -91,7 +91,6 @@ pub struct RequestAccessTokenPayload {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RequestAccessTokenConfig {
     scopes: Vec<Scope>,
-
     extra_params: RequestAccessTokenExtraParams,
 }
 
@@ -109,9 +108,11 @@ impl RequestAccessTokenConfig {
 
 impl From<&RequestAccessTokenPayload> for RequestAccessTokenConfig {
     fn from(payload: &RequestAccessTokenPayload) -> Self {
+        let scopes = payload.scopes.to_vec();
+        let extra_params = payload.extra_params.clone();
         RequestAccessTokenConfig {
-            scopes: payload.scopes.to_vec(),
-            extra_params: payload.extra_params.clone(),
+            scopes,
+            extra_params,
         }
     }
 }
@@ -264,18 +265,24 @@ impl ExchangeAuthorizationCodeConfigBuilder {
     }
 
     /// Finalizes the builder, returning an error if any required field is missing.
-    pub fn build(self) -> crate::Result<ExchangeAuthorizationCodeConfig> {
+    pub fn build(self) -> Result<ExchangeAuthorizationCodeConfig> {
+        let code = self.code.ok_or(Error::MissingConfigField("code"))?;
+
+        let pkce_verifier = self
+            .pkce_verifier
+            .ok_or(Error::MissingConfigField("pkce_verifier"))?;
+
+        let params = self.params.ok_or(Error::MissingConfigField("params"))?;
+
+        let redirect_to = self
+            .redirect_to
+            .ok_or(Error::MissingConfigField("redirect_to"))?;
+
         Ok(ExchangeAuthorizationCodeConfig {
-            code: self.code.ok_or(crate::Error::MissingConfigField("code"))?,
-            pkce_verifier: self
-                .pkce_verifier
-                .ok_or(crate::Error::MissingConfigField("pkce_verifier"))?,
-            params: self
-                .params
-                .ok_or(crate::Error::MissingConfigField("params"))?,
-            redirect_to: self
-                .redirect_to
-                .ok_or(crate::Error::MissingConfigField("redirect_to"))?,
+            code,
+            pkce_verifier,
+            params,
+            redirect_to,
             revoke_existing_tokens: self.revoke_existing_tokens,
         })
     }
@@ -301,10 +308,11 @@ impl From<GoogleOAuthTokenResponse> for ExchangeRefreshTokenResponse {
     fn from(value: GoogleOAuthTokenResponse) -> Self {
         let issued_at = chrono::Utc::now().timestamp();
         let expires_in = value.expires_in().map_or(0, |d| d.as_secs());
-        let access_token = value.access_token().clone();
+        let access_token = value.access_token().clone().into_secret();
+        let id_token = value.extra_fields().id_token().to_owned();
         Self {
-            access_token: access_token.into_secret(),
-            id_token: value.extra_fields().id_token().to_owned(),
+            access_token,
+            id_token,
             issued_at,
             expires_in,
         }
@@ -335,10 +343,10 @@ pub enum AuthorizationResponse {
 
 impl AuthorizationResponse {
     /// Creates a new error variant with the given URL and error message.
-    pub fn new_error(url: Url, error: impl AsRef<str>) -> Self {
+    pub fn new_error(url: Url, err: impl std::fmt::Display) -> Self {
         AuthorizationResponse::Error {
             url,
-            error: error.as_ref().to_owned(),
+            error: err.to_string(),
         }
     }
 
@@ -348,7 +356,7 @@ impl AuthorizationResponse {
     }
 }
 
-impl fmt::Display for AuthorizationResponse {
+impl std::fmt::Display for AuthorizationResponse {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AuthorizationResponse::Error { url, error } => {
