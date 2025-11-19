@@ -42,8 +42,8 @@ impl Session {
         extra_params: RequestAccessTokenExtraParams,
     ) -> Self {
         Self {
-            pkce_verifier: verifier.secret().to_string(),
-            csrf_token: csrf_token.secret().to_string(),
+            pkce_verifier: verifier.secret().clone(),
+            csrf_token: csrf_token.secret().clone(),
             redirect_to,
             extra_params,
         }
