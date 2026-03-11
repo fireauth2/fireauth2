@@ -17,7 +17,7 @@ base64 = { workspace = true }
 chrono = { workspace = true }
 firestore = "0.45.0"
 google-oauth = "1.11.3"
-jsonwebtoken = "9.3.1"
+jsonwebtoken = "10.3.0"
 log = { workspace = true }
 oauth2 = "5.0.0"
 serde = { workspace = true }
